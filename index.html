@@ -103,6 +103,14 @@ button:focus-visible{outline:3px solid var(--y);outline-offset:2px}
 .missed{text-align:left;display:grid;gap:10px;margin:20px 0 28px}
 .missed .memo{background:var(--card)}
 .missed p{margin:0}
+.rank{display:grid;gap:8px;max-width:620px}
+.rrow{display:grid;grid-template-columns:44px minmax(0,1fr) auto;gap:12px;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 14px}
+.rrow.me{border-color:var(--y);background:var(--card2)}
+.rrow .pos{font:900 22px Outfit,sans-serif;color:var(--soft)}
+.rrow:nth-child(1) .pos{color:var(--y)}.rrow:nth-child(2) .pos{color:var(--c)}.rrow:nth-child(3) .pos{color:var(--o)}
+.rrow .nk{font-weight:800;overflow-wrap:anywhere}
+.rrow .val{font:800 18px Outfit,sans-serif;white-space:nowrap}
+.linkb{background:none;border:0;padding:0;color:var(--c);text-decoration:underline;font:inherit}
 .load{padding:60px 0;text-align:center;color:var(--soft)}
 @media(max-width:600px){.band .wrap{grid-template-columns:minmax(0,1fr)}.sheet .btn{width:100%}.memo{grid-template-columns:minmax(0,1fr)}}
 @media(prefers-reduced-motion:reduce){.sheet,.prog i,.subj{transition:none}}
@@ -116,6 +124,7 @@ const COL=["var(--r)","var(--o)","var(--y)","var(--g)","var(--c)","#9b7bff","#ff
 const SUBJ=[["pk","Prawo konstytucyjne","PK"],["filoz","Filozofia","F"],["hdpip","Historia doktryn","HD"],["tifp","Teoria i filozofia prawa","TF"],["prawozn","Prawoznawstwo","PW"],["pr","Prawo rzymskie","PR"],["soc","Podstawy socjologii","S"]];
 const NAME=Object.fromEntries(SUBJ.map(s=>[s[0],s[1]]));
 const DATA={};const KEY="kucie.v1";const GOAL=50;
+const RANK_URL="https://script.google.com/macros/s/AKfycbwEar6krcBUqGSghryZRPXX_OrvehAbXd7sQhpncDqcIukNZZ_EqF2QqQTo0wLJKBnang/exec";
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const hash=s=>{let h=5381;for(const ch of s)h=(h*33+ch.codePointAt(0))|0;return (h>>>0).toString(36)};
 const pl=n=>n+" "+(n===1?"pytanie":(n%10>=2&&n%10<=4&&(n%100<10||n%100>=20))?"pytania":"pytań");
@@ -138,11 +147,49 @@ function home(){
   app.innerHTML=`<header class="band"><div class="sweep" aria-hidden="true"></div><div class="wrap"><div><h1>Testy Prawo Rok 1</h1><p>${pl(tot.length)} z ${SUBJ.length} przedmiotów: stare testy z rocznika 2025/26 i pytania z notatek z wykładów. Po błędzie dostajesz obrazek i rymowankę na zapamiętanie.</p></div>
   <div class="stats"><div class="ringw"><div class="ring" style="--p:${Math.min(100,100*xpT/GOAL)}"><i>${xpT}</i></div>XP dziś / ${GOAL}</div><div class="stat"><b>${streak()}</b><span>dni z rzędu</span></div><div class="stat"><b>${pct(tot)}%</b><span>opanowane</span></div></div></div></header>
   <main class="wrap"><div class="grid">${SUBJ.map(([k,n,ab],ci)=>{const d=DATA[k]||[],p=pct(d);return `<button class="subj" data-s="${k}" style="--seal:${COL[ci]}"><div class="seal" style="--p:${p}"><b>${ab}</b></div><div><h3>${esc(n)}</h3><small>${pl(d.length)} · ${d.filter(x=>x.src==="test").length} z testów</small><div class="bar"><i style="width:${p}%"></i></div></div></button>`}).join("")}</div>
-  <div class="mixrow"><button class="btn" id="mix">Mieszanka ze wszystkiego</button><button class="btn ghost" id="errs" ${errs.length?"":"disabled"}>Moje błędy (${errs.length})</button></div>
+  <div class="mixrow"><button class="btn" id="mix">Mieszanka ze wszystkiego</button><button class="btn ghost" id="errs" ${errs.length?"":"disabled"}>Moje błędy (${errs.length})</button>${RANK_URL?`<button class="btn ghost" id="rank">Ranking</button>`:""}</div>
   <p class="note">Opanowane = dwa razy z rzędu dobrze. Odpowiadaj klawiszami 1–5, Enter = dalej. Postęp zostaje w tej przeglądarce.</p></main>`;
   app.querySelectorAll(".subj").forEach(b=>b.onclick=()=>subject(b.dataset.s));
   app.querySelector("#mix").onclick=()=>start(tot,"Mieszanka");
   app.querySelector("#errs").onclick=()=>start(errs,"Moje błędy",true);
+  if(RANK_URL)app.querySelector("#rank").onclick=()=>ranking();
+}
+
+function stats(){
+  const tot=all(),d7=new Date();let xp7=0;
+  for(let i=0;i<7;i++){const k=d7.getFullYear()+"-"+String(d7.getMonth()+1).padStart(2,"0")+"-"+String(d7.getDate()).padStart(2,"0");xp7+=S.days[k]||0;d7.setDate(d7.getDate()-1)}
+  return {id:S.pid,nick:S.nick,xp:Object.values(S.days).reduce((a,b)=>a+b,0),xp7,mastered:tot.filter(x=>mastered(x.id)).length,total:tot.length,streak:streak(),subj:Object.fromEntries(SUBJ.map(([k])=>[k,pct(DATA[k]||[])]))};
+}
+function sync(){
+  if(!RANK_URL||!S.nick)return Promise.resolve();
+  if(!S.pid){S.pid=Math.random().toString(36).slice(2)+Date.now().toString(36);save()}
+  return fetch(RANK_URL,{method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify(stats())}).catch(()=>{});
+}
+function ranking(sort){
+  location.hash="ranking";sort=sort||"xp7";
+  if(!S.nick){
+    app.innerHTML=`<main class="wrap"><div class="top"><button class="x" id="back" aria-label="Wróć">←</button></div><h2 style="font-size:clamp(32px,5.5vw,48px)">Ranking</h2>
+    <p class="note" style="margin:12px 0 18px">Wpisz ksywkę, pod którą będziesz widoczny w rankingu (nie pełne imię i nazwisko). Do rankingu trafiają tylko ksywka i punkty.</p>
+    <form id="nf" class="mixrow" style="margin:0"><input id="nick" maxlength="24" autocomplete="nickname" placeholder="np. Kuba z 1u" style="font:inherit;font-size:16px;padding:12px 14px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--ink);min-width:min(320px,100%)"><button class="btn">Zapisz</button></form></main>`;
+    app.querySelector("#back").onclick=home;
+    app.querySelector("#nf").onsubmit=e=>{e.preventDefault();const v=app.querySelector("#nick").value.trim();if(!v)return;S.nick=v.slice(0,24);save();const bt=app.querySelector("#nf .btn");bt.disabled=true;bt.textContent="Zapisuję…";sync().then(()=>ranking(sort))};
+    app.querySelector("#nick").focus();
+    return;
+  }
+  app.innerHTML=`<main class="wrap"><div class="top"><button class="x" id="back" aria-label="Wróć">←</button></div><h2 style="font-size:clamp(32px,5.5vw,48px)">Ranking</h2><div class="load">Ładuję wyniki…</div></main>`;
+  app.querySelector("#back").onclick=home;
+  fetch(RANK_URL).then(r=>r.json()).then(j=>{
+    const P=(j.players||[]).slice().sort((a,b)=>(b[sort]||0)-(a[sort]||0)||(b.xp||0)-(a.xp||0));
+    const tab=(k,t)=>`<button class="btn ${sort===k?"":"ghost"}" data-k="${k}">${t}</button>`;
+    const m=app.querySelector("main");
+    m.innerHTML=`<div class="top"><button class="x" id="back" aria-label="Wróć">←</button></div><h2 style="font-size:clamp(32px,5.5vw,48px)">Ranking</h2>
+    <div class="modes" style="margin-top:16px">${tab("xp7","Ostatnie 7 dni")}${tab("xp","XP razem")}${tab("mastered","Opanowane")}${tab("streak","Seria")}</div>
+    <div class="rank">${P.map((p,i)=>`<div class="rrow${p.nick===S.nick?" me":""}"><b class="pos">${i+1}</b><span class="nk">${esc(p.nick)}</span><span class="val">${sort==="mastered"?esc(p.mastered)+" / "+esc(p.total):esc(p[sort]||0)+(sort==="streak"?" dni":" XP")}</span></div>`).join("")||`<p class="note">Jeszcze nikt nie zagrał.</p>`}</div>
+    <p class="note" style="margin-top:16px">Grasz jako <b>${esc(S.nick)}</b> · <button class="linkb" id="chn">zmień ksywkę</button> · wyniki wysyłają się po każdej lekcji.</p>`;
+    m.querySelector("#back").onclick=home;
+    m.querySelectorAll("[data-k]").forEach(b=>b.onclick=()=>ranking(b.dataset.k));
+    m.querySelector("#chn").onclick=()=>{S.nick="";save();ranking(sort)};
+  }).catch(()=>{app.querySelector(".load").textContent="Nie udało się pobrać rankingu. Sprawdź internet i spróbuj ponownie."});
 }
 
 function subject(k){
@@ -215,7 +262,7 @@ function end(){
   <div class="endstats"><div><b>+${L.xp}</b>XP</div><div><b>${acc}%</b>trafność</div><div><b>${streak()}</b>dni z rzędu</div></div>
   ${m.length?`<h3 style="text-align:left">Do zapamiętania</h3><div class="missed">${m.map(x=>`<div class="memo"><div class="pic" aria-hidden="true">${esc(x.pic)}</div><div><p><b>${esc(x.q)}</b></p><p>→ ${esc(x.o[x.c])}</p><p class="mn" style="font-weight:600;color:var(--soft)">${esc(x.mn)}</p></div></div>`).join("")}</div>`:""}
   <div class="mixrow" style="justify-content:center"><button class="btn" id="again">Kolejna lekcja</button><button class="btn ghost" id="home">Wróć</button></div></div></main>`;
-  window.scrollTo(0,0);
+  window.scrollTo(0,0);sync();
   const last=L;L=null;
   app.querySelector("#home").onclick=()=>back&&DATA[back]?subject(back):home();
   app.querySelector("#again").onclick=()=>{const pool=back&&DATA[back]?DATA[back]:all();start(pool,last.title)};
@@ -234,7 +281,8 @@ async function load(){
     got++;if(lp)lp.textContent=got+" / "+SUBJ.length;
   }));
   const h=location.hash.slice(1);
-  if(DATA[h])subject(h);else home();
+  if(h==="ranking"&&RANK_URL)ranking();else if(DATA[h])subject(h);else home();
+  sync();
 }
 window.claude?.hot?.snapshot?.(()=>({}));
 load();
