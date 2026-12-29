@@ -205,7 +205,7 @@ function subject(k){
   app.innerHTML=`<main class="wrap" style="--seal:${COL[SUBJ.findIndex(s=>s[0]===k)]}"><div class="top"><button class="x" id="back" aria-label="Wróć">←</button></div>
   <div class="shead"><div class="seal" style="--p:${pct(d)}"><b>${SUBJ.find(s=>s[0]===k)[2]}</b></div><div><h2>${esc(NAME[k])}</h2><small style="color:var(--soft)">${pct(d)}% opanowane · ${pl(d.length)}</small></div></div>
   <div class="modes"><button class="btn" id="m1">Lekcja (10 pytań)</button><button class="btn ghost" id="m2" ${tests.length?"":"disabled"}>Tylko stare testy (${tests.length})</button><button class="btn ghost" id="m3" ${errs.length?"":"disabled"}>Moje błędy (${errs.length})</button></div>
-  ${exams.length?`<h3 class="exh">Cały stary test, w kolejności z kartki</h3><div class="modes">${exams.map(([lb,q],i)=>`<button class="btn ghost" data-ex="${i}">${esc(lb)} <small>· ${pl(q.length)}</small></button>`).join("")}</div>`:""}
+  ${exams.length?`<h3 class="exh">Cały stary test, w kolejności z kartki</h3><div class="modes">${exams.map(([lb,q],i)=>`<button class="btn ghost" data-ex="${i}">${esc(lb)} <small>· ${q.length>30?`30 losowych z ${q.length}`:pl(q.length)}</small></button>`).join("")}</div>`:""}
   <h3 class="exh">Tematy</h3><div class="topics">${topics.map((t,i)=>{const td=d.filter(x=>x.t===t);return `<button class="topic" data-i="${i}"><b>${esc(t)}</b><small>${pl(td.length)} · ${pct(td)}% opanowane</small><div class="bar"><i style="width:${pct(td)}%"></i></div></button>`}).join("")}</div></main>`;
   app.querySelector("#back").onclick=home;
   app.querySelector("#m1").onclick=()=>start(d,NAME[k]);
@@ -223,7 +223,7 @@ function shuffle(a){a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor
 function start(pool,title,errMode,exam){
   if(!pool.length)return;
   const back=location.hash.slice(1);
-  L={title,exam:!!exam,pool,queue:exam?pool.slice():pick(pool,10),i:0,hearts:5,xp:0,good:0,done:0,missed:[],requeued:new Set(),back,ans:null};
+  L={title,exam:!!exam,pool,queue:exam?(pool.length>30?shuffle(pool).slice(0,30):pool.slice()):pick(pool,10),i:0,hearts:5,xp:0,good:0,done:0,missed:[],requeued:new Set(),back,ans:null};
   L.total=L.queue.length;
   ask();
 }
